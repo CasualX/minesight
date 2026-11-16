@@ -30,7 +30,7 @@ const BoardUtilities = Vue.defineComponent({
 
 <template id="board-utilities">
 	<div class="board-utilities">
-		<div class="board-utilities__utility-row" :class="{ 'board-utilities__utility-row--drawing': notesActive }">
+		<div class="board-utilities__utility-row">
 			<p v-if="notesActive || help" class="board-utilities__help">{{ notesActive ? 'Draw freely over the board. Select Done to resume play.' : help }}</p>
 			<div class="board-utilities__utilities">
 				<div v-if="notesAvailable" class="board-utilities__notes" :class="{ 'board-utilities__notes--active': notesActive }" role="toolbar" aria-label="Scratch notes">
@@ -61,9 +61,9 @@ const BoardUtilities = Vue.defineComponent({
 	margin-top: .5rem;
 }
 .board-utilities__utility-row {
-	display: flex;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
 	align-items: center;
-	justify-content: space-between;
 	gap: .625rem;
 	min-height: 2.5rem;
 }
@@ -74,11 +74,10 @@ const BoardUtilities = Vue.defineComponent({
 	font: .6875rem/1.35 ui-sans-serif, system-ui, sans-serif;
 }
 .board-utilities__utilities {
+	grid-column: 2;
 	display: flex;
-	flex: none;
 	align-items: center;
 	gap: 3px;
-	margin-left: auto;
 }
 .board-utilities__notes,
 .board-utilities__note-options {
@@ -179,15 +178,6 @@ const BoardUtilities = Vue.defineComponent({
 }
 .board-utilities__color--red {
 	--scratch-color: var(--scratch-red);
-}
-@media (max-width: 480px) {
-	.board-utilities__utility-row--drawing {
-		flex-wrap: wrap;
-		gap: .375rem;
-	}
-	.board-utilities__utility-row--drawing .board-utilities__help {
-		flex-basis: 100%;
-	}
 }
 @media (prefers-reduced-motion: reduce) {
 	.board-utilities__color::after {
