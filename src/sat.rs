@@ -235,22 +235,27 @@ impl<const N: usize> State<N> {
 
 	/// Finds every variable fixed in all satisfying assignments.
 	pub fn solve(&self) -> Option<Forced> {
-		let solution = self.sat(Asn::default())?;
-		let mut result = Forced::default();
+		self.solve_with(|asn| self.sat(asn))
+	}
+
+	fn solve_with(&self, mut sat: impl FnMut(Asn) -> Option<Asn>) -> Option<Forced> {
+		let solution = sat(Asn::default())?;
+		let mut forced = 0;
 		let mut remaining = self.all;
 		while remaining != 0 {
 			let mask = 1u64 << remaining.trailing_zeros();
-			remaining &= !mask;
-			if self.sat(Asn { assigned: mask, values: !solution.values & mask }).is_none() {
-				if solution.values & mask != 0 {
-					result.one |= mask;
-				}
-				else {
-					result.zero |= mask;
-				}
+			let assigned = forced | mask;
+			let values = (solution.values & assigned) ^ mask;
+			if let Some(counterexample) = sat(Asn { assigned, values }) {
+				// Both models satisfy the constraints, so every differing bit is ambiguous.
+				remaining &= !(solution.values ^ counterexample.values);
+			}
+			else {
+				forced |= mask;
+				remaining &= !mask;
 			}
 		}
-		Some(result)
+		Some(Forced { one: forced & solution.values, zero: forced & !solution.values })
 	}
 
 	/// Applies direct and subset-subtraction deductions to all constraints.
@@ -340,6 +345,42 @@ fn exact_solver() {
 	assert!(state.push(0b111, 2).is_some());
 	assert!(state.push(0b110, 1).is_some());
 	assert_eq!(state.solve(), Some(Forced { one: 0b101, zero: 0b010 }));
+}
+
+#[test]
+fn one_counterexample_eliminates_three_candidates() {
+	let mut state: State<2> = State::EMPTY;
+	assert!(state.push(0b011, 1).is_some());
+	assert!(state.push(0b110, 1).is_some());
+
+	// The only models are 010 and 101, so flipping one bit witnesses all three.
+	let mut searches = 0;
+	let result = state.solve_with(|asn| {
+		searches += 1;
+		state.sat(asn)
+	});
+	assert_eq!(result, Some(Forced::default()));
+	assert_eq!(searches, 2);
+}
+
+#[test]
+fn backbone_searches_keep_proven_values_fixed() {
+	let mut state: State<3> = State::EMPTY;
+	assert!(state.push(0b0001, 1).is_some());
+	assert!(state.push(0b0010, 0).is_some());
+	assert!(state.push(0b1100, 1).is_some());
+
+	let mut assumptions = Vec::new();
+	let result = state.solve_with(|asn| {
+		assumptions.push((asn.assigned, asn.values));
+		state.sat(asn)
+	});
+	assert_eq!(result, Some(Forced { one: 0b0001, zero: 0b0010 }));
+	assert_eq!(assumptions.len(), 4);
+	assert_eq!(assumptions[2], (0b0011, 0b0011));
+	let (assigned, values) = assumptions[3];
+	assert_eq!(assigned, 0b0111);
+	assert_eq!(values & 0b0011, 0b0001);
 }
 
 #[test]

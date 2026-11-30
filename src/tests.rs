@@ -275,3 +275,16 @@ fn test_flood_fill() {
 
 	assert_eq!(state.revealed, 0x0707_0707_0707_0707);
 }
+
+#[test]
+fn expert_generation_preserves_seeded_puzzles() {
+	let cases = [
+		(0, 89, "2.eYpcNmNWDPu_Leor9HG96zzOg0hrAY1dz1kcEmFaWaaPwI2vcIJjOeP-ywfu7Y5b"),
+		(0xabc, 47, "2.eYpcNmNWDPu_Leor9HG96zzOw0gKAY1doukcNmFaXRQF4B2vcIIyVWH-YB1lrbwb"),
+	];
+	for (seed, attempts, encoded) in cases {
+		let puzzle = puzzle::generate_expert(seed, 200).unwrap();
+		assert_eq!(puzzle.attempts, attempts, "seed {seed:#x}");
+		assert_eq!(puzzle.encode(), encoded, "seed {seed:#x}");
+	}
+}
